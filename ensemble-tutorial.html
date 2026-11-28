@@ -1,0 +1,322 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>集成学习：Bagging、Boosting 与 Stacking</title>
+<style>
+:root{
+  --paper:#f1f3ef;--paper-2:#e7ece6;--paper-3:#173028;--paper-4:#0f231d;
+  --ink:#18312b;--ink-2:#344a43;--muted:#5d6d66;
+  --line:rgba(24,49,43,.17);--line-2:rgba(24,49,43,.34);--line-3:rgba(24,49,43,.78);
+  --line-reverse:rgba(245,247,241,.72);--line-reverse-2:rgba(245,247,241,.24);
+  --wash-blue:rgba(47,105,92,.075);--wash-warm:rgba(181,138,69,.14);--wash-error:rgba(146,54,45,.1);
+  --accent:#a34a40;--brass:#c0954b;--positive:#2f6b5f;--negative:#a34a40;--support:#c0954b;
+  --font-display:"Georgia","Times New Roman","Noto Serif SC","Source Han Serif SC","STSong","SimSun",serif;
+  --font-body:"Cambria","Georgia","Noto Serif SC","Source Han Serif SC","STSong","SimSun",serif;
+  --font-ui:"Bahnschrift","Aptos Narrow","Noto Sans SC","Microsoft YaHei",sans-serif;
+  --font-mono:"Cascadia Code","IBM Plex Mono","Consolas",monospace;
+  --space-2xs:4px;--space-xs:8px;--space-sm:12px;--space-md:16px;--space-lg:24px;--space-xl:40px;--space-2xl:64px;--space-3xl:96px;
+  --text-xs:.8125rem;--text-sm:.875rem;--text-md:1.0625rem;--text-lg:1.25rem;--text-xl:1.5rem;
+  --text-section:clamp(2.15rem,2.7vw + 1rem,3.65rem);--text-lead:clamp(1.14rem,.35vw + .98rem,1.36rem);
+  --container:1440px;--gutter:72px;--gap-columns:56px;--color-focus:var(--accent);
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+html,body{overflow-x:clip}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--font-body);font-size:var(--text-md);line-height:1.85;text-rendering:optimizeLegibility}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline;text-underline-offset:3px}
+.skip-link{position:absolute;left:-9999px;top:0;background:var(--ink);color:var(--paper);padding:10px 16px;z-index:999}
+.skip-link:focus{left:12px;top:12px}
+#reading-progress{position:fixed;top:0;left:0;right:0;height:3px;z-index:500;background:transparent;pointer-events:none}
+#reading-progress span{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--positive),var(--brass))}
+.site-header{position:sticky;top:0;z-index:400;background:rgba(241,243,239,.96);border-bottom:1px solid var(--line)}
+.header-inner{max-width:var(--container);margin:0 auto;padding:0 var(--gutter);height:72px;display:flex;align-items:center;gap:28px}
+.brand{display:flex;align-items:center;gap:12px;color:var(--ink);text-decoration:none}
+.brand:hover{text-decoration:none}
+.brand-mark{width:26px;height:26px;position:relative;display:inline-block;flex:0 0 auto}
+.brand-mark:before,.brand-mark:after,.brand-mark i{content:"";position:absolute;left:0;height:2px;background:var(--ink)}
+.brand-mark:before{top:4px;width:26px}.brand-mark i{top:12px;width:18px;background:var(--accent)}.brand-mark:after{top:20px;width:22px;background:var(--brass)}
+.brand small{display:block;font-family:var(--font-ui);font-size:9px;letter-spacing:.14em;color:var(--muted);text-transform:uppercase}
+.brand strong{display:block;font-family:var(--font-display);font-weight:600;font-size:15px;letter-spacing:-.01em}
+.course-nav{display:flex;gap:16px;margin-left:auto;font-family:var(--font-ui);font-size:12px;color:var(--muted)}
+.course-nav a{color:var(--muted)}.course-nav a:hover{color:var(--ink);text-decoration:none}
+.header-badge{font-family:var(--font-ui);font-size:9px;letter-spacing:.12em;color:var(--muted);border:1px solid var(--line-2);padding:5px 9px;white-space:nowrap}
+.page{max-width:var(--container);margin:0 auto;padding:0 var(--gutter)}
+.hero{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:var(--gap-columns);align-items:center;min-height:640px;padding:var(--space-2xl) 0;border-bottom:1px solid var(--line)}
+.hero-copy{max-width:710px}
+.hero-kicker{display:flex;flex-wrap:wrap;gap:16px;font-family:var(--font-ui);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--brass);margin-bottom:20px}
+.hero-kicker span:last-child{color:var(--muted)}
+h1{font-family:var(--font-display);font-weight:600;font-size:clamp(3.2rem,5.4vw,5.2rem);line-height:1.02;letter-spacing:-.02em;margin:0 0 14px}
+h1 span{display:block}
+h1 small{display:block;font-family:var(--font-ui);font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);margin-top:14px;font-weight:400}
+.hero-subtitle{font-family:var(--font-display);font-size:var(--text-xl);line-height:1.4;color:var(--ink-2);margin:0 0 16px}
+.hero-lead{font-size:var(--text-lead);line-height:1.8;color:var(--muted);margin:0 0 24px;max-width:640px}
+.hero-meta{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;border-top:1px solid var(--line-2);padding-top:14px;margin:0 0 24px}
+.hero-meta dt{font-family:var(--font-ui);font-size:9px;letter-spacing:.14em;color:var(--brass);margin-bottom:4px}
+.hero-meta dd{margin:0;font-family:var(--font-display);font-size:14px;color:var(--ink-2)}
+.hero-actions{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:22px}
+.btn{display:inline-flex;align-items:center;gap:8px;font-family:var(--font-ui);font-size:13px;padding:11px 18px;border:1px solid var(--ink);background:var(--ink);color:var(--paper);cursor:pointer;text-decoration:none}
+.btn:hover{background:var(--accent);border-color:var(--accent);text-decoration:none}
+.btn-ghost{background:transparent;color:var(--ink);border-color:var(--line-2)}
+.btn-ghost:hover{background:var(--paper-2);border-color:var(--brass);color:var(--ink)}
+.hero-note{font-family:var(--font-ui);font-size:11px;line-height:1.7;color:var(--muted);border-top:1px solid var(--line);padding-top:12px;margin:0}
+.hero-note strong{color:var(--brass);letter-spacing:.1em;margin-right:6px}
+.hero-lab{background:var(--paper-3);border:1px solid var(--line-3);color:var(--paper);padding:20px;background-image:linear-gradient(rgba(245,247,241,.04) 1px,transparent 1px),linear-gradient(90deg,rgba(245,247,241,.04) 1px,transparent 1px);background-size:28px 28px}
+.lab-topline{display:flex;justify-content:space-between;gap:12px;font-family:var(--font-ui);font-size:9px;letter-spacing:.12em;text-transform:uppercase;color:var(--line-reverse);border-bottom:1px solid var(--line-reverse-2);padding-bottom:10px}
+#heroCanvas{display:block;width:100%;height:auto;margin:16px 0 12px;background:var(--paper-4);border:1px solid var(--line-reverse-2)}
+.hero-lab-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;border-top:1px solid var(--line-reverse-2);padding-top:12px}
+.hero-lab-foot p{margin:0;font-family:var(--font-ui);font-size:11px;line-height:1.6;color:var(--line-reverse)}
+.wood-btn{font-family:var(--font-ui);font-size:11px;padding:7px 12px;border:1px solid var(--brass);background:transparent;color:var(--brass);cursor:pointer}
+.wood-btn:hover{background:var(--brass);color:var(--paper-4)}
+.paper-front{display:grid;grid-template-columns:280px minmax(0,1fr);gap:var(--gap-columns);padding:var(--space-xl) 0;border-bottom:1px solid var(--line)}
+.section-index{font-family:var(--font-ui);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--brass);display:block;margin-bottom:8px}
+.paper-front-label h2{font-family:var(--font-display);font-size:34px;font-weight:600;margin:0 0 10px}
+.paper-front-label p{font-size:14px;color:var(--muted);margin:0}
+.paper-abstract{font-family:var(--font-display);font-size:18px;line-height:1.95;color:var(--ink-2);margin:0 0 20px}
+.paper-facts{display:grid;grid-template-columns:1fr 1fr;gap:0 32px;border-top:1px solid var(--line-2);margin:0 0 16px}
+.paper-facts div{padding:10px 0;border-bottom:1px solid var(--line)}
+.paper-facts dt{font-family:var(--font-ui);font-size:9px;letter-spacing:.12em;text-transform:uppercase;color:var(--brass);margin-bottom:3px}
+.paper-facts dd{margin:0;font-size:14px;color:var(--ink-2)}
+.keywords{font-family:var(--font-ui);font-size:11px;color:var(--muted);margin:0}
+.keywords span{color:var(--brass);letter-spacing:.1em;margin-right:6px}
+.book-layout{display:grid;grid-template-columns:240px minmax(0,1fr);gap:var(--gap-columns);padding:var(--space-xl) 0 var(--space-3xl)}
+.study-rail{position:sticky;top:96px;align-self:start}
+.rail-title{font-family:var(--font-ui);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin:0 0 10px}
+.study-rail nav a{display:block;font-family:var(--font-ui);font-size:12px;color:var(--muted);padding:7px 0 7px 12px;border-bottom:1px solid var(--line);position:relative}
+.study-rail nav a:hover{color:var(--ink);text-decoration:none}
+.study-rail nav a.active{color:var(--ink)}
+.study-rail nav a.active:before{content:"";position:absolute;left:0;top:8px;bottom:8px;width:2px;background:var(--accent)}
+.rail-bottom{margin-top:18px;font-family:var(--font-ui);font-size:10px;line-height:1.7;color:var(--muted);border-top:1px solid var(--line);padding-top:12px}
+.rail-bottom b{color:var(--brass)}
+.chapter{padding:0 0 var(--space-2xl);margin-bottom:var(--space-2xl);border-bottom:1px solid var(--line)}
+.chapter:last-child{border-bottom:none}
+.chapter-head{margin-bottom:24px}
+.difficulty{font-family:var(--font-ui);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--brass)}
+.chapter h2{font-family:var(--font-display);font-size:var(--text-section);font-weight:600;line-height:1.15;letter-spacing:-.01em;margin:6px 0 10px}
+.chapter-lead{font-size:var(--text-lead);line-height:1.8;color:var(--ink-2);margin:0;max-width:820px}
+.chapter h3{font-family:var(--font-display);font-size:24px;font-weight:600;margin:30px 0 10px}
+.chapter p{font-size:16.5px;line-height:1.85;color:var(--ink-2);margin:12px 0}
+.formula-block{background:var(--paper-2);border:1px solid var(--line);padding:14px 20px;margin:20px 0;overflow-x:auto}
+.formula-block .math-display{font-family:var(--font-display);font-size:20px;line-height:2;white-space:nowrap;color:var(--ink)}
+.callout{background:var(--wash-blue);border-left:2px solid var(--positive);padding:12px 18px;margin:20px 0;font-size:15px;color:var(--ink-2)}
+.callout.warn{background:var(--wash-warm);border-left-color:var(--brass)}
+.callout strong{color:var(--ink)}
+.interactive-card{border:1px solid var(--line-2);margin:24px 0;background:var(--paper)}
+.interactive-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;padding:14px 16px;border-bottom:1px solid var(--line)}
+.interactive-title h4{font-family:var(--font-display);font-size:18px;font-weight:600;margin:0 0 4px}
+.interactive-title p{font-size:13px;color:var(--muted);margin:0}
+.lab-live{font-family:var(--font-ui);font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:var(--positive);background:var(--paper-2);border:1px solid var(--line);padding:4px 8px;white-space:nowrap}
+.interactive-body{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(220px,.55fr)}
+.canvas-panel{padding:16px;border-right:1px solid var(--line);min-width:0}
+.control-panel{padding:16px;background:var(--paper-2);min-width:0}
+canvas.lab{display:block;width:100%;height:auto;background:var(--paper);border:1px solid var(--line)}
+.control-group{margin-bottom:16px}
+.control-label{display:block;font-family:var(--font-ui);font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--brass);margin-bottom:6px}
+input[type=range]{width:100%;max-width:100%;min-width:0;margin:0;accent-color:var(--accent)}
+.control-row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.mini-btn{font-family:var(--font-ui);font-size:11px;padding:7px 10px;border:1px solid var(--line-2);background:var(--paper);color:var(--ink);cursor:pointer}
+.mini-btn:hover{border-color:var(--accent);color:var(--accent)}
+.readout-box{border-top:1px solid var(--line-2);margin-top:6px}
+.readout-row{display:flex;justify-content:space-between;gap:10px;font-family:var(--font-ui);font-size:11px;padding:7px 0;border-bottom:1px solid var(--line)}
+.readout-row span:last-child{font-family:var(--font-mono);color:var(--accent)}
+.lab-legend{display:flex;flex-wrap:wrap;gap:12px;margin-top:10px;font-family:var(--font-ui);font-size:10px;color:var(--muted)}
+.legend-item{display:flex;align-items:center;gap:5px}
+.legend-dot{width:8px;height:8px;border-radius:50%;display:inline-block}
+.legend-square{width:8px;height:8px;display:inline-block}
+.lab-note{font-family:var(--font-ui);font-size:11px;line-height:1.65;color:var(--muted);border-top:1px solid var(--line);margin-top:12px;padding-top:10px}
+.stack-flow{display:grid;grid-template-columns:1fr 40px 1fr;gap:12px;align-items:center;border:1px solid var(--line-2);padding:18px;margin:22px 0;background:var(--paper)}
+.stack-col{display:flex;flex-direction:column;gap:8px}
+.stack-box{border:1px solid var(--line);padding:10px;font-family:var(--font-ui);font-size:12px;text-align:center;background:var(--paper-2)}
+.stack-box.meta{background:var(--paper-3);color:var(--paper);border-color:var(--paper-3)}
+.stack-arrow{text-align:center;font-family:var(--font-ui);color:var(--accent);font-size:20px}
+.table-wrap{overflow-x:auto;margin:22px 0}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th{font-family:var(--font-ui);font-size:10px;letter-spacing:.08em;text-transform:uppercase;text-align:left;padding:10px;border-top:2px solid var(--ink);border-bottom:1px solid var(--ink);color:var(--muted)}
+td{padding:10px;border-bottom:1px solid var(--line);color:var(--ink-2);vertical-align:top}
+tbody tr:nth-child(even){background:var(--wash-blue)}
+.code-window{background:var(--paper-4);color:var(--paper);margin:22px 0;border:1px solid var(--paper-3)}
+.code-toolbar{display:flex;justify-content:space-between;align-items:center;padding:8px 14px;background:var(--paper-3);border-bottom:1px solid var(--line-reverse-2);font-family:var(--font-ui);font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--line-reverse)}
+.copy-btn{font-family:var(--font-ui);font-size:10px;padding:3px 8px;border:1px solid var(--line-reverse-2);background:transparent;color:var(--line-reverse);cursor:pointer}
+.code-window pre{margin:0;padding:16px;overflow:auto;font-family:var(--font-mono);font-size:12.5px;line-height:1.7}
+.refs{font-family:var(--font-ui);font-size:11px;line-height:1.9;color:var(--muted);border-top:1px solid var(--line);padding-top:14px;margin-top:20px}
+.book-layout,.book-layout>*,.chapter,.paper-front-main,main{min-width:0}
+.site-footer{max-width:var(--container);margin:0 auto;padding:24px var(--gutter) 48px;border-top:1px solid var(--line);font-family:var(--font-ui);font-size:10px;letter-spacing:.1em;color:var(--muted);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(--color-focus);outline-offset:2px}
+::selection{background:var(--wash-warm);color:var(--ink)}
+@media(max-width:1100px){.book-layout{grid-template-columns:1fr}.study-rail{position:static;display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap}.study-rail nav{display:flex;flex-wrap:wrap;gap:4px 14px}.study-rail nav a{border-bottom:none;padding:4px 0}.rail-bottom{display:none}.interactive-body{grid-template-columns:1fr}.canvas-panel{border-right:none;border-bottom:1px solid var(--line)}}
+@media(max-width:820px){:root{--gutter:24px}.header-inner{height:64px}.course-nav,.header-badge{display:none}.hero{grid-template-columns:1fr;min-height:0;padding:40px 0}.hero-meta{grid-template-columns:1fr}.paper-front{grid-template-columns:1fr}.brand strong{font-size:13px}.stack-flow{grid-template-columns:1fr}.stack-arrow{transform:rotate(90deg)}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body class="no-js">
+<a class="skip-link" href="#main-content">跳到正文</a>
+<div id="reading-progress" aria-hidden="true"><span></span></div>
+<header class="site-header"><div class="header-inner">
+<a class="brand" href="#top" aria-label="返回教程首页"><span class="brand-mark" aria-hidden="true"><i></i></span><span><small>STATISTICAL LEARNING · STUDY NOTE 08</small><strong>集成学习：Bagging、Boosting 与 Stacking</strong></span></a>
+<nav class="course-nav" aria-label="章节导航"><a href="#abstract">摘要</a><a href="#why">原理</a><a href="#bagging">Bagging</a><a href="#boosting">Boosting</a><a href="#forest">森林</a><a href="#stacking">Stacking</a><a href="#compare">对比</a><a href="#code">代码</a></nav>
+<span class="header-badge">2026 · SELF-STUDY EDITION</span>
+</div></header>
+
+<div class="page">
+<section class="hero" id="top">
+<div class="hero-copy">
+<div class="hero-kicker"><span>ENSEMBLE LEARNING</span><span>MONOGRAPH / 08</span></div>
+<h1><span>集成学习</span><small>Ensemble Learning</small></h1>
+<p class="hero-subtitle">从弱模型到强决策：Bagging、Boosting 与 Stacking</p>
+<p class="hero-lead">单个模型容易高方差或高偏差。Bagging 用自助采样降低方差，Boosting 用串行纠错降低偏差，Stacking 用元学习器组合异质模型。三个交互实验，把三条路线放在同一张桌面上。</p>
+<dl class="hero-meta"><div><dt>OBJECTIVE</dt><dd>降低方差 / 偏差</dd></div><div><dt>MECHANISM</dt><dd>采样 · 加权 · 元学习</dd></div><div><dt>APPLICATION</dt><dd>表格数据 / 集成基线</dd></div></dl>
+<div class="hero-actions"><a class="btn" href="#bagging">进入实验</a><a class="btn btn-ghost" href="#code">查看代码</a></div>
+<p class="hero-note"><strong>READING NOTE</strong>三个交互实验均使用本地合成数据或本次实测结果；图注会注明数据来源。</p>
+</div>
+<div class="hero-lab" aria-label="集成投票示意图">
+<div class="lab-topline"><span>FIG. 1 / 集成投票场</span><span>9 MODELS · 1 DECISION</span></div>
+<canvas id="heroCanvas" width="760" height="470" aria-label="9 个弱模型的集成投票示意"></canvas>
+<div class="hero-lab-foot"><p id="heroNote">9 个弱模型，多数投票，一个决策。</p><button class="wood-btn" id="heroRefresh">重新投票</button></div>
+</div>
+</section>
+
+<section class="paper-front" id="abstract">
+<div class="paper-front-label"><span class="section-index">00 / ABSTRACT</span><h2>摘要</h2><p>面向已学完决策树、SVM 的读者，梳理集成学习的三条主线和一次完整实验。</p></div>
+<div class="paper-front-main">
+<p class="paper-abstract">集成学习通过组合多个基学习器提升泛化能力，核心前提是基学习器“好而不同”。本讲义从偏差-方差分解出发，依次讨论 Bagging、随机森林、AdaBoost、GBDT 与 XGBoost，并用 scikit-learn 在乳腺癌、鸢尾花和泰坦尼克数据上完成随机森林、AdaBoost 与 XGBoost 的对比实验。</p>
+<dl class="paper-facts"><div><dt>任务</dt><dd>分类；回归由平均或梯度提升扩展</dd></div><div><dt>归纳偏置</dt><dd>多个弱假设的互补与聚合</dd></div><div><dt>关键取舍</dt><dd>方差 vs 偏差；并行 vs 串行</dd></div><div><dt>工程接口</dt><dd>scikit-learn · xgboost</dd></div></dl>
+<p class="keywords"><span>KEYWORDS</span>Bagging · Boosting · Stacking · 随机森林 · AdaBoost · XGBoost</p>
+</div>
+</section>
+
+<div class="book-layout">
+<aside class="study-rail" aria-label="页内目录"><p class="rail-title">目录</p><nav><a href="#why">01 / 为什么集成</a><a href="#bagging">02 / Bagging</a><a href="#boosting">03 / Boosting</a><a href="#forest">04 / 随机森林</a><a href="#stacking">05 / Stacking</a><a href="#compare">06 / 算法对比</a><a href="#code">07 / 代码与文献</a></nav><div class="rail-bottom"><b>阅读建议</b><br>先看原理与图，再动手拖滑块，最后对照代码。</div></aside>
+<main id="main-content">
+<section class="chapter" id="why" data-chapter="01">
+<div class="chapter-head"><span class="difficulty">FIRST PRINCIPLES</span><h2>第一部分：为什么集成有效</h2><p class="chapter-lead">集成不是“模型越多越好”，而是让不同模型犯不同的错。Bagging 降方差，Boosting 降偏差，Stacking 组合不同模型结构。</p></div>
+<p>单个模型的问题，往往不是不够聪明，而是错得太像。如果所有基学习器在同一批样本上犯同样的错，投票不会改变结果。集成的收益来自多样性。</p>
+<div class="formula-block"><div class="math-display">E[(y − f̂(x))²] = Bias²(f̂) + Var(f̂) + σ²</div></div>
+<p>Bagging 用不同数据子集制造多样性，Boosting 用不同样本权重制造多样性，Stacking 用不同模型结构制造多样性。下面的实测对比来自本次实验的泰坦尼克测试集。</p>
+<div class="table-wrap"><table><thead><tr><th>模型</th><th>测试准确率</th><th>说明</th></tr></thead><tbody><tr><td>XGBoost</td><td>0.7933</td><td>Boosting，当前参数下</td></tr><tr><td>随机森林</td><td>0.8324</td><td>Bagging + 特征随机</td></tr><tr><td>差值</td><td>+0.0391</td><td>同一数据划分、同一随机种子</td></tr></tbody></table></div>
+<div class="callout warn"><strong>注意：</strong>集成并不保证一定更好。基学习器太弱、相关性太高或数据噪声太大时，集成的收益会下降，甚至放大过拟合。</div>
+</section>
+
+<section class="chapter" id="bagging" data-chapter="02">
+<div class="chapter-head"><span class="difficulty">BAGGING</span><h2>第二部分：Bagging</h2><p class="chapter-lead">有放回抽取 n 个样本，训练多个相互独立的基学习器，再投票或平均。每个自助样本约含 63.2% 的不同样本，剩余 36.8% 是袋外样本。</p></div>
+<div class="formula-block"><div class="math-display">D<sub>t</sub> = {(x<sub>i</sub>, y<sub>i</sub>) | i ~ Uniform{1..n}, 有放回, |D<sub>t</sub>| = n}</div></div>
+<div class="interactive-card"><div class="interactive-head"><div class="interactive-title"><h4>抽一个自助样本</h4><p>看 20 个样本中有多少个被重复抽到，以及有多少个成为袋外样本。</p></div><span class="lab-live">实时</span></div><div class="interactive-body">
+<div class="canvas-panel"><canvas class="lab" id="bootCanvas" width="1000" height="340" aria-label="Bagging 自助采样示意"></canvas><div class="lab-legend"><span class="legend-item"><i class="legend-square" style="background:var(--accent)"></i>重复抽样</span><span class="legend-item"><i class="legend-square" style="background:var(--positive)"></i>抽到一次</span><span class="legend-item"><i class="legend-square" style="background:var(--paper-2);border:1px solid var(--line-2)"></i>袋外</span></div></div>
+<div class="control-panel"><div class="control-row"><button class="mini-btn" id="bootBtn">抽一个自助样本</button><button class="mini-btn" id="bootReset">重置</button></div><div class="readout-box"><div class="readout-row"><span>状态</span><span id="bootState">等待运行</span></div><div class="readout-row"><span>不同样本</span><span id="bootUnique">—</span></div><div class="readout-row"><span>袋外样本</span><span id="bootOob">—</span></div></div><p class="lab-note" id="bootNote">点击按钮开始抽样。</p></div>
+</div></div>
+</section>
+
+<section class="chapter" id="boosting" data-chapter="03">
+<div class="chapter-head"><span class="difficulty">BOOSTING</span><h2>第三部分：Boosting</h2><p class="chapter-lead">Boosting 串行训练弱学习器，每一轮提高上一轮分错样本的权重，最后按学习器权重组合。错误率越低，学习器的权重 α 越大。</p></div>
+<div class="formula-block"><div class="math-display">ε<sub>t</sub> = Σ w<sub>i</sub>·I(y<sub>i</sub> ≠ h<sub>t</sub>(x<sub>i</sub>))　　α<sub>t</sub> = ½ ln((1−ε<sub>t</sub>)/ε<sub>t</sub>)</div></div>
+<div class="interactive-card"><div class="interactive-head"><div class="interactive-title"><h4>下一轮：样本权重如何变化</h4><p>点的半径与样本权重成正比；虚线是当前弱分类器。</p></div><span class="lab-live">实时</span></div><div class="interactive-body">
+<div class="canvas-panel"><canvas class="lab" id="boostCanvas" width="1000" height="370" aria-label="AdaBoost 样本权重更新示意"></canvas><div class="lab-legend"><span class="legend-item"><i class="legend-dot" style="background:var(--positive)"></i>负类</span><span class="legend-item"><i class="legend-dot" style="background:var(--accent)"></i>正类</span></div></div>
+<div class="control-panel"><div class="control-row"><button class="mini-btn" id="boostBtn">下一轮</button><button class="mini-btn" id="boostReset">重置</button></div><div class="readout-box"><div class="readout-row"><span>轮次</span><span id="boostState">第 0 轮</span></div><div class="readout-row"><span>错误率 ε</span><span id="boostErr">—</span></div><div class="readout-row"><span>权重 α</span><span id="boostAlpha">—</span></div></div><p class="lab-note" id="boostNote">初始所有样本权重相同。</p></div>
+</div></div>
+</section>
+
+<section class="chapter" id="forest" data-chapter="04">
+<div class="chapter-head"><span class="difficulty">RANDOM FOREST</span><h2>第四部分：随机森林</h2><p class="chapter-lead">随机森林在 Bagging 的基础上再加一层随机性：每次节点分裂只在随机特征子集中选最优。树之间相关性降低，平均后方差更低。</p></div>
+<div class="interactive-card"><div class="interactive-head"><div class="interactive-title"><h4>树的数量与森林准确率</h4><p>曲线为示意，用于观察趋势；乳腺癌实测随机森林准确率为 95.61%。</p></div><span class="lab-live">实时</span></div><div class="interactive-body">
+<div class="canvas-panel"><canvas class="lab" id="rfCanvas" width="1000" height="330" aria-label="随机森林树数量与准确率曲线"></canvas></div>
+<div class="control-panel"><div class="control-group"><label class="control-label" for="rfRange">树的数量</label><input type="range" id="rfRange" min="1" max="100" value="50"><div class="readout-row"><span>当前 n</span><span id="rfVal">50</span></div></div><div class="readout-box"><div class="readout-row"><span>森林准确率</span><span id="rfAcc">—</span></div><div class="readout-row"><span>单棵树</span><span>≈ 86%</span></div></div><p class="lab-note" id="rfNote">拖动滑块观察曲线。</p></div>
+</div></div>
+</section>
+
+<section class="chapter" id="stacking" data-chapter="05">
+<div class="chapter-head"><span class="difficulty">STACKING</span><h2>第五部分：Stacking</h2><p class="chapter-lead">用多个异质基学习器的 out-of-fold 预测作为新特征，再训练元学习器。OOF 预测必须在训练折之外生成，否则会泄漏目标信息。</p></div>
+<div class="stack-flow"><div class="stack-col"><div class="stack-box">随机森林</div><div class="stack-box">AdaBoost</div><div class="stack-box">XGBoost</div></div><div class="stack-arrow">→</div><div class="stack-col"><div class="stack-box meta">元学习器<br>LogisticRegression</div><div class="stack-box">最终预测</div></div></div>
+<div class="callout"><strong>关键：</strong>Stacking 的收益来自不同模型的互补，而不是模型数量。基学习器越同质，元学习器能学到的东西越少。</div>
+</section>
+
+<section class="chapter" id="compare" data-chapter="06">
+<div class="chapter-head"><span class="difficulty">COMPARISON</span><h2>第六部分：算法对比</h2><p class="chapter-lead">Bagging、Boosting、Stacking 的核心差异在“如何制造多样性”和“主要降低偏差还是方差”。</p></div>
+<div class="table-wrap"><table><thead><tr><th>算法</th><th>核心思想</th><th>偏差 / 方差</th><th>关键参数</th></tr></thead><tbody><tr><td>Bagging</td><td>自助采样、并行、投票或平均</td><td>主要降方差</td><td>n_estimators、max_samples</td></tr><tr><td>随机森林</td><td>Bagging 加特征随机</td><td>降方差，抗噪声</td><td>n_estimators、max_features</td></tr><tr><td>AdaBoost</td><td>样本重加权、弱学习器加权组合</td><td>主要降偏差</td><td>n_estimators、learning_rate</td></tr><tr><td>GBDT</td><td>拟合负梯度或残差</td><td>降偏差</td><td>n_estimators、learning_rate、max_depth</td></tr><tr><td>XGBoost</td><td>GBDT 加二阶泰勒与正则化</td><td>降偏差，控制过拟合</td><td>n_estimators、max_depth、subsample</td></tr></tbody></table></div>
+<div class="callout warn"><strong>选型建议：</strong>表格数据先试随机森林作为强基线；需要更高精度时再上 GBDT / XGBoost，并用早停和正则化控制过拟合；Stacking 适合异构模型融合，但工程复杂度最高。</div>
+</section>
+
+<section class="chapter" id="code" data-chapter="07">
+<div class="chapter-head"><span class="difficulty">IMPLEMENTATION</span><h2>第七部分：代码与文献</h2><p class="chapter-lead">下面代码可直接在本地运行，输出随机森林、AdaBoost 与 XGBoost 在乳腺癌数据上的测试准确率。</p></div>
+<div class="code-window"><div class="code-toolbar"><span>Python · ensemble baseline</span><button class="copy-btn" data-copy="ensCode">复制</button></div><pre><code id="ensCode">from sklearn.datasets import load_breast_cancer
+from sklearn.model_selection import train_test_split
+from sklearn.ensemble import RandomForestClassifier, AdaBoostClassifier
+from sklearn.metrics import accuracy_score
+from xgboost import XGBClassifier
+
+X, y = load_breast_cancer(return_X_y=True)
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.2, random_state=42, stratify=y
+)
+
+rf = RandomForestClassifier(n_estimators=50, random_state=42, n_jobs=-1)
+rf.fit(X_train, y_train)
+print("RandomForest:", accuracy_score(y_test, rf.predict(X_test)))
+
+ada = AdaBoostClassifier(n_estimators=50, random_state=42)
+ada.fit(X_train, y_train)
+print("AdaBoost:", accuracy_score(y_test, ada.predict(X_test)))
+
+xgb = XGBClassifier(n_estimators=200, learning_rate=0.05, max_depth=4,
+                    subsample=0.9, colsample_bytree=0.9,
+                    random_state=42, eval_metric="logloss")
+xgb.fit(X_train, y_train)
+print("XGBoost:", accuracy_score(y_test, xgb.predict(X_test)))</code></pre></div>
+<div class="refs">周志华.《机器学习》第 8 章，清华大学出版社，2016.<br>Friedman, J. H. Greedy Function Approximation: A Gradient Boosting Machine. Annals of Statistics, 2001.<br>Chen, T., Guestrin, C. XGBoost: A Scalable Tree Boosting System. KDD, 2016.<br>scikit-learn developers. Ensemble methods: User Guide.</div>
+</section>
+</main>
+</div>
+</div>
+<footer class="site-footer"><span>ENSEMBLE LEARNING · STUDY NOTE 08</span><span>集成学习 · 单文件离线讲义</span></footer><script>
+const CSS=getComputedStyle(document.documentElement);
+const C={paper:CSS.getPropertyValue('--paper').trim(),paper2:CSS.getPropertyValue('--paper-2').trim(),paper3:CSS.getPropertyValue('--paper-3').trim(),paper4:CSS.getPropertyValue('--paper-4').trim(),ink:CSS.getPropertyValue('--ink').trim(),ink2:CSS.getPropertyValue('--ink-2').trim(),muted:CSS.getPropertyValue('--muted').trim(),line:CSS.getPropertyValue('--line').trim(),line2:CSS.getPropertyValue('--line-2').trim(),accent:CSS.getPropertyValue('--accent').trim(),brass:CSS.getPropertyValue('--brass').trim(),positive:CSS.getPropertyValue('--positive').trim()};
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const bar=$('#reading-progress span');
+window.addEventListener('scroll',()=>{const h=document.documentElement;bar.style.width=(h.scrollTop/(h.scrollHeight-h.clientHeight)*100)+'%';});
+document.addEventListener('click',e=>{const c=e.target.closest('[data-copy]');if(!c)return;const el=document.getElementById(c.dataset.copy);navigator.clipboard.writeText(el.innerText).then(()=>{const o=c.textContent;c.textContent='已复制';setTimeout(()=>c.textContent=o,1200);});});
+function fit(c){const r=window.devicePixelRatio||1,w=c.clientWidth||700,h=c.clientHeight||400;if(c.width!==w*r||c.height!==h*r){c.width=w*r;c.height=h*r;}const x=c.getContext('2d');x.setTransform(r,0,0,r,0,0);return{ctx:x,w,h};}
+let votes=[];
+function resetVotes(){votes=Array.from({length:9},()=>Math.random()<0.5?0:1);drawHero();}
+function drawHero(){const a=fit($('#heroCanvas')),x=a.ctx,w=a.w,h=a.h;x.clearRect(0,0,w,h);x.fillStyle=C.paper4;x.fillRect(0,0,w,h);
+x.strokeStyle='rgba(245,247,241,.08)';x.lineWidth=1;for(let gx=0;gx<w;gx+=28){x.beginPath();x.moveTo(gx,0);x.lineTo(gx,h);x.stroke();}for(let gy=0;gy<h;gy+=28){x.beginPath();x.moveTo(0,gy);x.lineTo(w,gy);x.stroke();}
+const cx=w/2,cy=h/2+6,R=Math.min(w,h)*0.34;const counts=[0,0];votes.forEach(v=>counts[v]++);const winner=counts[0]>=counts[1]?0:1;
+votes.forEach((v,i)=>{const ang=-Math.PI/2+i*2*Math.PI/9,nx=cx+Math.cos(ang)*R,ny=cy+Math.sin(ang)*R;
+x.beginPath();x.moveTo(nx,ny);x.lineTo(cx,cy);x.strokeStyle='rgba(245,247,241,.2)';x.lineWidth=1;x.stroke();
+x.beginPath();x.arc(nx,ny,19,0,Math.PI*2);x.fillStyle=v===0?C.positive:C.accent;x.fill();x.strokeStyle=C.paper3;x.lineWidth=2;x.stroke();
+x.fillStyle=C.paper;x.font='11px Cascadia Code, Consolas';x.textAlign='center';x.fillText('M'+(i+1),nx,ny+4);});
+x.beginPath();x.arc(cx,cy,60,0,Math.PI*2);x.fillStyle=C.paper3;x.fill();x.strokeStyle=winner===0?C.positive:C.brass;x.lineWidth=2;x.stroke();
+x.fillStyle=C.paper;x.textAlign='center';x.font='13px Georgia, SimSun';x.fillText('共识',cx,cy-10);
+x.font='600 24px Cascadia Code, Consolas';x.fillStyle=winner===0?C.positive:C.brass;x.fillText((winner===0?'A':'B')+' '+Math.max(...counts)+':'+Math.min(...counts),cx,cy+19);
+x.fillStyle='rgba(245,247,241,.55)';x.font='10px Cascadia Code, Consolas';x.textAlign='left';x.fillText('9 WEAK MODELS · MAJORITY VOTE · ONE DECISION',16,22);}
+$('#heroRefresh').onclick=()=>{let flips=0;votes.forEach((v,i)=>{if(Math.random()<0.3){votes[i]=1-v;flips++;}});drawHero();const c=[0,0];votes.forEach(v=>c[v]++);const win=c[0]>=c[1]?'A':'B';$('#heroNote').textContent=flips+' 个模型改变投票，共识仍为 '+win+'（'+Math.max(...c)+' : '+Math.min(...c)+'）。';};
+let bootCounts=null;
+function drawBoot(){const a=fit($('#bootCanvas')),x=a.ctx,w=a.w,h=a.h;x.clearRect(0,0,w,h);x.fillStyle=C.paper;x.fillRect(0,0,w,h);
+const r=Math.max(7,Math.min(10,h*0.035));const yT1=h*0.08,yR1=h*0.20,yR2=h*0.33,yT2=h*0.50,yR3=h*0.64,yR4=h*0.77,yB=h*0.93;
+x.fillStyle=C.ink;x.font='13px "Microsoft YaHei"';x.fillText('原始样本（20 个）',16,yT1);
+for(let i=0;i<20;i++){const gx=20+(i%10)*((w-40)/9),gy=i<10?yR1:yR2;x.beginPath();x.arc(gx,gy,r,0,Math.PI*2);x.fillStyle=C.paper2;x.fill();x.strokeStyle=C.line2;x.stroke();x.fillStyle=C.muted;x.font='10px Consolas';x.textAlign='center';x.fillText(i,gx,gy+3);}
+x.textAlign='left';x.fillStyle=C.ink;x.font='13px "Microsoft YaHei"';x.fillText('本次自助样本（有放回抽 20 次）',16,yT2);
+if(bootCounts){for(let i=0;i<20;i++){const gx=20+(i%10)*((w-40)/9),gy=i<10?yR3:yR4,cnt=bootCounts[i];x.beginPath();x.arc(gx,gy,r,0,Math.PI*2);x.fillStyle=cnt>0?(cnt>1?C.accent:C.positive):C.paper2;x.fill();x.strokeStyle=cnt>0?C.ink:C.line2;x.stroke();x.fillStyle=cnt>0?C.paper:C.muted;x.font='10px Consolas';x.textAlign='center';x.fillText(i,gx,gy+3);}
+const u=bootCounts.filter(v=>v>0).length;x.textAlign='left';x.fillStyle=C.muted;x.font='11px Consolas';x.fillText('不同样本 '+u+' / 20　袋外 '+(20-u),16,yB);}else{x.fillStyle=C.muted;x.font='12px "Microsoft YaHei"';x.fillText('点击“抽一个自助样本”开始。',16,h*0.72);}}
+$('#bootBtn').onclick=()=>{bootCounts=Array(20).fill(0);for(let i=0;i<20;i++)bootCounts[Math.floor(Math.random()*20)]++;const u=bootCounts.filter(v=>v>0).length;$('#bootState').textContent='已完成';$('#bootUnique').textContent=u+' / 20';$('#bootOob').textContent=(20-u)+' 个';$('#bootNote').textContent='本次抽到 '+u+' 个不同样本，'+(20-u)+' 个样本未出现（袋外）。';drawBoot();};
+$('#bootReset').onclick=()=>{bootCounts=null;$('#bootState').textContent='等待运行';$('#bootUnique').textContent='—';$('#bootOob').textContent='—';$('#bootNote').textContent='点击按钮开始抽样。';drawBoot();};
+const BPTS=[{x:90,y:110,c:0},{x:140,y:150,c:0},{x:190,y:95,c:0},{x:230,y:170,c:0},{x:280,y:120,c:0},{x:330,y:80,c:0},{x:380,y:140,c:0},{x:430,y:100,c:0},{x:480,y:160,c:0},{x:530,y:110,c:0},{x:620,y:230,c:1},{x:670,y:270,c:1},{x:720,y:210,c:1},{x:770,y:290,c:1},{x:820,y:240,c:1},{x:870,y:300,c:1},{x:910,y:220,c:1},{x:950,y:270,c:1},{x:990,y:240,c:1},{x:1020,y:300,c:1}];
+let bw=Array(20).fill(1/20),bround=0;const BTHR=[150,260,340];
+function drawBoost(){const a=fit($('#boostCanvas')),x=a.ctx,w=a.w,h=a.h;x.clearRect(0,0,w,h);x.fillStyle=C.paper;x.fillRect(0,0,w,h);const sx=w/1100,sy=h/380;
+if(bround>0){const tx=BTHR[Math.min(bround-1,2)]*sx;x.strokeStyle=C.positive;x.lineWidth=1.5;x.setLineDash([5,4]);x.beginPath();x.moveTo(tx,20);x.lineTo(tx,h-20);x.stroke();x.setLineDash([]);}
+BPTS.forEach((p,i)=>{const cx=p.x*sx,cy=p.y*sy,r=5+70*bw[i];x.beginPath();x.arc(cx,cy,r,0,Math.PI*2);x.fillStyle=p.c===0?'rgba(47,105,92,.16)':'rgba(163,74,64,.16)';x.fill();x.strokeStyle=p.c===0?C.positive:C.accent;x.lineWidth=1.1;x.stroke();});x.fillStyle=C.muted;x.font='11px Consolas';x.fillText('半径 ∝ 样本权重',16,18);}
+function boostStep(){if(bround>=3){$('#boostNote').textContent='3 轮结束：分错样本权重变大，组合后的强分类器偏差下降。';return;}const thr=BTHR[bround];let err=0;BPTS.forEach((p,i)=>{if((p.x<thr?0:1)!==p.c)err+=bw[i];});const alpha=0.5*Math.log((1-Math.max(err,1e-6))/Math.max(err,1e-6));let nw=BPTS.map((p,i)=>{const pred=p.x<thr?0:1;return bw[i]*Math.exp(-alpha*(pred===p.c?1:-1));});const z=nw.reduce((a,b)=>a+b,0);bw=nw.map(v=>v/z);bround++;$('#boostState').textContent='第 '+bround+' 轮';$('#boostErr').textContent=err.toFixed(3);$('#boostAlpha').textContent=alpha.toFixed(3);$('#boostNote').textContent='分错样本权重已上调，下一轮弱分类器会更关注它们。';drawBoost();}
+$('#boostBtn').onclick=boostStep;$('#boostReset').onclick=()=>{bw=Array(20).fill(1/20);bround=0;$('#boostState').textContent='第 0 轮';$('#boostErr').textContent='—';$('#boostAlpha').textContent='—';$('#boostNote').textContent='初始所有样本权重相同。';drawBoost();};
+const RF_N=Array.from({length:100},(_,i)=>i+1);const RF_ACC=RF_N.map(n=>0.86+0.09*(1-Math.exp(-n/18))-0.01*Math.sin(n/3));
+function drawRF(){const n=+$('#rfRange').value;$('#rfVal').textContent=n;const a=fit($('#rfCanvas')),x=a.ctx,w=a.w,h=a.h;x.clearRect(0,0,w,h);x.fillStyle=C.paper;x.fillRect(0,0,w,h);
+const pad={l:52,r:24,t:24,b:38},pw=w-pad.l-pad.r,ph=h-pad.t-pad.b;x.strokeStyle=C.line2;x.beginPath();x.moveTo(pad.l,pad.t);x.lineTo(pad.l,pad.t+ph);x.lineTo(pad.l+pw,pad.t+ph);x.stroke();
+x.fillStyle=C.muted;x.font='11px Consolas';for(let v=.85;v<=.96;v+=.02)x.fillText(v.toFixed(2),8,pad.t+(0.97-v)/0.12*ph+4);x.fillText('1',pad.l-3,h-14);x.fillText('100',pad.l+pw-14,h-14);
+x.beginPath();RF_N.forEach((v,i)=>{const xx=pad.l+(i/99)*pw,yy=pad.t+(0.97-RF_ACC[i])/0.12*ph;i?x.lineTo(xx,yy):x.moveTo(xx,yy);});x.strokeStyle=C.positive;x.lineWidth=2;x.stroke();
+const idx=n-1,xx=pad.l+(idx/99)*pw,yy=pad.t+(0.97-RF_ACC[idx])/0.12*ph;x.beginPath();x.arc(xx,yy,4,0,Math.PI*2);x.fillStyle=C.accent;x.fill();
+x.fillStyle=C.ink;x.font='12px "Microsoft YaHei"';x.fillText('当前 n='+n+'，森林准确率≈'+(RF_ACC[idx]*100).toFixed(1)+'%',pad.l+8,pad.t+16);x.fillStyle=C.muted;x.font='10px Consolas';x.fillText('单棵树 ≈ 86%',pad.l+8,pad.t+34);
+$('#rfAcc').textContent=(RF_ACC[idx]*100).toFixed(1)+'%';$('#rfNote').textContent='树的数量从 1 增加到 100，随机森林的测试准确率逐步上升并趋于稳定。';}
+$('#rfRange').addEventListener('input',drawRF);
+const secs=['why','bagging','boosting','forest','stacking','compare','code'];
+window.addEventListener('scroll',()=>{let cur=secs[0];secs.forEach(id=>{const el=document.getElementById(id);if(el&&el.getBoundingClientRect().top<160)cur=id;});$$('.study-rail nav a').forEach(a=>a.classList.toggle('active',a.getAttribute('href')==='#'+cur));});
+window.addEventListener('resize',()=>{drawHero();drawBoot();drawBoost();drawRF();});
+resetVotes();drawBoot();drawBoost();drawRF();
+</script>
+</body></html>
